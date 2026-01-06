@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Management System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        form {
+            background: #fff;
+            padding: 20px;
+            max-width: 500px;
+            margin: 20px auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        form label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        form input {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+        }
+
+        form button {
+            margin-top: 15px;
+            width: 100%;
+            padding: 10px;
+            background: #007bff;
+            border: none;
+            color: #fff;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        form button:hover {
+            background: #0056b3;
+        }
+
+        .search-box {
+            max-width: 500px;
+            margin: 20px auto;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #007bff;
+            color: #fff;
+        }
+
+        button.edit {
+            background: #28a745;
+            color: #fff;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        button.delete {
+            background: #dc3545;
+            color: #fff;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🎓 Student Management System</h1>
+
+<!-- FORM -->
+<form id="studentForm">
+    <input type="hidden" id="studentId">
+
+    <label>Full Name</label>
+    <input type="text" id="full_name" required>
+
+    <label>Email</label>
+    <input type="email" id="email" required>
+
+    <label>Age</label>
+    <input type="number" id="age" required>
+
+    <label>Course</label>
+    <input type="text" id="course" required>
+
+    <button type="submit">Save Student</button>
+</form>
+
+<!-- SEARCH -->
+<div class="search-box">
+    <input type="text" id="searchInput" placeholder="Search by name or email" onkeyup="searchStudents()">
+</div>
+
+<!-- TABLE -->
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Full Name</th>
+            <th>Email</th>
+            <th>Age</th>
+            <th>Course</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="studentsTable"></tbody>
+</table>
+
+<script>
+const API_URL = "http://localhost:3000/api/students";
+
+const form = document.getElementById("studentForm");
+const studentId = document.getElementById("studentId");
+const full_name = document.getElementById("full_name");
+const email = document.getElementById("email");
+const age = document.getElementById("age");
+const course = document.getElementById("course");
+const studentsTable = document.getElementById("studentsTable");
+const searchInput = document.getElementById("searchInput");
+
+let allStudents = [];
+
+/* 🔔 ALERT (Toast Notification) */
+function showAlert(message, type = "success") {
+    const alertBox = document.createElement("div");
+    alertBox.textContent = message;
+
+    alertBox.style.position = "fixed";
+    alertBox.style.top = "20px";
+    alertBox.style.right = "20px";
+    alertBox.style.padding = "12px 20px";
+    alertBox.style.backgroundColor = type === "success" ? "#28a745" : "#dc3545";
+    alertBox.style.color = "#fff";
+    alertBox.style.borderRadius = "6px";
+    alertBox.style.boxShadow = "0 4px 10px rgba(0,0,0,0.2)";
+    alertBox.style.zIndex = 1000;
+
+    document.body.appendChild(alertBox);
+    setTimeout(() => alertBox.remove(), 3000);
+}
+
+/* LOAD STUDENTS */
+async function loadStudents() {
+    const res = await fetch(API_URL);
+    allStudents = await res.json();
+    renderTable(allStudents);
+}
+
+/* RENDER TABLE */
+function renderTable(students) {
+    studentsTable.innerHTML = "";
+    students.forEach(s => {
+        studentsTable.innerHTML += `
+            <tr>
+                <td>${s.id}</td>
+                <td>${s.full_name}</td>
+                <td>${s.email}</td>
+                <td>${s.age}</td>
+                <td>${s.course}</td>
+                <td>
+                    <button class="edit" onclick="editStudent(${s.id})">Edit</button>
+                    <button class="delete" onclick="deleteStudent(${s.id})">Delete</button>
+                </td>
+            </tr>
+        `;
+    });
+}
+
+/* SEARCH */
+function searchStudents() {
+    const q = searchInput.value.toLowerCase();
+    const filtered = allStudents.filter(s =>
+        s.full_name.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q)
+    );
+    renderTable(filtered);
+}
+
+/* ADD / UPDATE */
+form.addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const data = {
+        full_name: full_name.value,
+        email: email.value,
+        age: parseInt(age.value),
+        course: course.value
+    };
+
+    try {
+        if (studentId.value) {
+            await fetch(`${API_URL}/${studentId.value}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+            showAlert("Student updated successfully");
+        } else {
+            await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+            showAlert("Student added successfully");
+        }
+
+        form.reset();
+        studentId.value = "";
+        loadStudents();
+
+    } catch {
+        showAlert("Operation failed", "error");
+    }
+});
+
+/* EDIT */
+async function editStudent(id) {
+    const res = await fetch(`${API_URL}/${id}`);
+    const s = await res.json();
+
+    studentId.value = s.id;
+    full_name.value = s.full_name;
+    email.value = s.email;
+    age.value = s.age;
+    course.value = s.course;
+}
+
+/* DELETE */
+async function deleteStudent(id) {
+    if (confirm("Are you sure?")) {
+        await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+        showAlert("Student deleted");
+        loadStudents();
+    }
+}
+
+/* INIT */
+loadStudents();
+</script>
+
+</body>
+</html>
